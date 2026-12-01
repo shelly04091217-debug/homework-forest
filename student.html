@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>作業小森林・學生畫面</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bpmf+Huninn&display=swap">
+<link rel="stylesheet" href="animals.css">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f7f5ef;color:#39483b;font:20px system-ui,sans-serif;line-height:1.5}
+body.zhuyin,body.zhuyin button,body.zhuyin select{font-family:"Bpmf Huninn",system-ui,sans-serif}
+body.zhuyin{line-height:2}
+button,select{font:inherit;border:1px solid #d5ddce;border-radius:14px;padding:10px 16px;background:#fff;color:inherit;cursor:pointer}
+button:hover{filter:brightness(.96)}
+button.on,button.active{background:#527b40;color:#fff;border-color:#527b40}
+header{background:#e5ebd9;padding:16px 4%;display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+header .animal{width:76px;height:76px}
+h1{margin:0;font-size:32px}
+.sub{color:#667461;font-size:18px}
+.tools{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#clock{font-size:22px;font-weight:600;padding:0 6px}
+main{max-width:1400px;margin:auto;padding:20px 4%}
+nav{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px}
+nav button{font-size:22px;padding:12px 22px;display:inline-flex;align-items:center;gap:6px}
+nav .animal{width:44px;height:44px}
+section{background:#fff;border:1px solid #e1e5d9;border-radius:22px;padding:22px;margin-bottom:18px}
+h2{margin:0 0 8px;font-size:28px;display:flex;align-items:center;gap:8px}
+h2 .animal{width:56px;height:56px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:18px}
+.card{border:2px solid #e1e5d9;border-radius:20px;padding:18px;background:#fffdf8}
+.card h3{margin:0;font-size:26px}
+.meta{color:#6b7568;font-size:18px;margin:2px 0 10px}
+.late{color:#a43d37;font-weight:700}
+.grp{display:flex;align-items:flex-start;gap:10px;margin:8px 0;flex-wrap:wrap}
+.tag{display:inline-block;border-radius:999px;padding:2px 14px;font-size:18px;font-weight:700;white-space:nowrap}
+.seats{display:flex;gap:8px;flex-wrap:wrap}
+.seat{display:inline-flex;align-items:baseline;gap:4px;border-radius:12px;padding:2px 12px;font-size:24px;font-weight:700;background:#f3f1ea}
+.seat small{font-size:15px;font-weight:400;color:#5d6659}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:12px}
+.tile{min-height:100px;border-radius:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;border:1px solid #e1e5d9;padding:6px}
+.tile b{font-size:34px}
+.tile small{font-size:16px;text-align:center}
+.pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:12px}
+.pick button{font-size:36px;font-weight:700;min-height:96px;border-radius:20px}
+.legend{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.empty{text-align:center;font-size:30px;padding:40px 10px}
+.muted{color:#6b7568}
+.item{border-bottom:1px dashed #e1e5d9;padding:12px 0}
+.item:last-child{border:0}
+#status{font-size:15px;color:#6b7568}
+@media (max-width:640px){.cards{grid-template-columns:1fr}body{font-size:17px}h1{font-size:24px}header .animal{width:54px;height:54px}}
+</style>
+</head>
+<body class="zhuyin">
+<header>
+  <span class="animal a0" aria-hidden="true"></span>
+  <div><h1 id="title">作業小森林</h1><div class="sub" id="subtitle">每一份努力，都值得被看見</div></div>
+  <div class="tools">
+    <span id="clock"></span>
+    <button id="zyBtn" class="on" onclick="toggleZhuyin()">ㄅㄆㄇ 注音</button>
+    <button id="fsBtn" onclick="toggleFull()">⛶ 全螢幕</button>
+  </div>
+</header>
+<main>
+  <nav id="nav"></nav>
+  <div id="app"><section class="empty">🌱 載入中…</section></div>
+  <div id="status"></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const today=()=>new Date().toLocaleDateString('sv-SE');
+// 和老師頁面相同的狀態判斷
+function state(r){if(!r)return'unchecked';if(['exempt','absent','no','unchecked'].includes(r.submitted))return r.submitted;if(r.review)return'review';if(r.missing?.length&&r.correction?.length)return'both';if(r.missing?.length)return'missing';if(r.correction?.length)return'correction';return r.checked?'done':'mark'}
+// 給小朋友看的說法
+const labels={unchecked:'老師還沒檢查',absent:'請假，記得補交',exempt:'免交',no:'還沒交',mark:'老師批改中',missing:'要補寫',correction:'要訂正',both:'要補寫和訂正',review:'老師檢查中',done:'完成了'};
+const short={unchecked:'未檢查',absent:'請假',exempt:'免交',no:'還沒交',mark:'批改中',missing:'要補寫',correction:'要訂正',both:'補寫＋訂正',review:'檢查中',done:'完成'};
+const colors={unchecked:'#eeeeeb',absent:'#dce7f5',exempt:'#e5e5e5',no:'#f5d3cf',mark:'#dce7f5',missing:'#fbe1bc',correction:'#f8edb7',both:'#fbe1bc',review:'#dce7f5',done:'#dcead4'};
+// 學生要自己處理的狀態（依序顯示）
+const todo=['no','absent','missing','both','correction','review'];
+
+let classes=[],cid=null,view='todo',workId=null,seat=null,backTimer=null,loaded=false;
+const PREF='homeworkForest.student';
+try{cid=new URLSearchParams(location.search).get('c')||localStorage.getItem(PREF+'.class')}catch(e){}
+
+const C=()=>classes.find(c=>c.id===cid);
+const seats=c=>c.seats.filter(n=>!c.disabled.includes(n));
+const works=c=>c.works.filter(w=>!w.deleted);
+const overdue=w=>Math.max(0,Math.floor((Date.parse(today())-Date.parse(w.due))/86400000));
+const detail=r=>[r.missing?.length?'補寫 '+r.missing.join('、'):'',r.correction?.length?'訂正 '+r.correction.join('、'):''].filter(Boolean).join('；');
+
+function go(v){view=v;seat=null;clearTimeout(backTimer);render()}
+function pickClass(id){cid=id;try{localStorage.setItem(PREF+'.class',id)}catch(e){}history.replaceState(null,'','?c='+encodeURIComponent(id));view='todo';render()}
+
+function render(){
+  if(!loaded)return;
+  let c=C();
+  if(!c&&classes.length===1)return pickClass(classes[0].id);
+  if(!c){
+    $('nav').innerHTML='';$('title').textContent='作業小森林';$('subtitle').textContent='請選擇班級';
+    $('app').innerHTML=classes.length
+      ?`<section><h2><span class="animal a0" aria-hidden="true"></span> 請選擇班級</h2><div class="pick" style="grid-template-columns:repeat(auto-fill,minmax(220px,1fr))">${classes.filter(c=>!c.archived).map(c=>`<button style="font-size:28px" onclick="pickClass('${c.id}')">${esc(c.name)}</button>`).join('')}</div></section>`
+      :'<section class="empty">🌱 老師還沒有建立班級</section>';
+    return;
+  }
+  $('title').textContent=c.name;$('subtitle').textContent=(c.term?c.term+'・':'')+'作業小森林';
+  const tabs=[['todo','<span class="animal a2" aria-hidden="true"></span> 還沒完成的作業'],['seat','<span class="animal a3" aria-hidden="true"></span> 查我的座號'],['work','<span class="animal a1" aria-hidden="true"></span> 每份作業']];
+  $('nav').innerHTML=tabs.map(([v,t])=>`<button class="${view===v?'active':''}" onclick="go('${v}')">${t}</button>`).join('')+(classes.length>1?`<button onclick="cid=null;render()">換班級</button>`:'');
+  $('app').innerHTML=view==='todo'?todoView(c):view==='seat'?seatView(c):workView(c);
+}
+
+function todoView(c){
+  const ns=seats(c);
+  const list=works(c).map(w=>{const g={};ns.forEach(n=>{const s=state(w.records[n]);if(todo.includes(s))(g[s]=g[s]||[]).push(n)});return{w,g,count:Object.values(g).flat().length}})
+    .filter(x=>x.count).sort((a,b)=>a.w.due.localeCompare(b.w.due)||b.w.date.localeCompare(a.w.date));
+  if(!list.length)return'<section class="empty">🎉 太棒了！大家的作業都完成了！</section>';
+  return `<div class="cards">${list.map(({w,g})=>`<div class="card"><h3>${esc(w.subject)} ${esc(w.name)}</h3><div class="meta">${esc(w.type||'')} ${esc(w.pages||'')}｜期限 ${esc(w.due.slice(5).replace('-','/'))}${overdue(w)?` <span class="late">已經過了 ${overdue(w)} 天</span>`:''}</div>${todo.filter(s=>g[s]).map(s=>`<div class="grp"><span class="tag" style="background:${colors[s]}">${labels[s]}</span><div class="seats">${g[s].map(n=>{const d=detail(w.records[n]);return`<span class="seat">${pad(n)}${['missing','both','correction'].includes(s)&&d?`<small>${esc(d)}</small>`:''}</span>`}).join('')}</div></div>`).join('')}</div>`).join('')}</div>`;
+}
+
+function seatView(c){
+  const ns=seats(c);
+  if(seat==null)return `<section><h2><span class="animal a3" aria-hidden="true"></span> 你是幾號？按下你的座號</h2><div class="pick">${ns.map(n=>`<button onclick="showSeat(${n})">${pad(n)}</button>`).join('')}</div></section>`;
+  const items=works(c).map(w=>({w,r:w.records[seat],s:state(w.records[seat])})).filter(x=>todo.includes(x.s)).sort((a,b)=>a.w.due.localeCompare(b.w.due));
+  return `<section><h2><span class="animal a3" aria-hidden="true"></span> ${pad(seat)} 號的作業</h2>${items.length?items.map(({w,r,s})=>`<div class="item"><span class="tag" style="background:${colors[s]}">${labels[s]}</span> <b style="font-size:24px">${esc(w.subject)} ${esc(w.name)}</b> <span class="muted">${esc(w.pages||'')}</span>${detail(r)?`<div style="font-size:22px;margin-top:4px">👉 ${esc(detail(r))}</div>`:''}${overdue(w)?`<div class="late">期限已經過了 ${overdue(w)} 天</div>`:''}</div>`).join(''):'<p class="empty">🎉 你的作業都完成了，好棒！</p>'}<p><button onclick="seat=null;render()">← 換一個座號</button></p></section>`;
+}
+function showSeat(n){seat=n;render();clearTimeout(backTimer);backTimer=setTimeout(()=>{if(view==='seat'){seat=null;render()}},30000)}
+
+function workView(c){
+  const ws=works(c).slice().sort((a,b)=>b.date.localeCompare(a.date));
+  if(!ws.length)return'<section class="empty">🌱 還沒有作業</section>';
+  if(!ws.some(w=>w.id===workId))workId=ws[0].id;
+  const w=ws.find(w=>w.id===workId),ns=seats(c),cnt={};
+  ns.forEach(n=>{const s=state(w.records[n]);cnt[s]=(cnt[s]||0)+1});
+  return `<section><h2><span class="animal a1" aria-hidden="true"></span> 每份作業</h2><p><select onchange="workId=this.value;render()" style="font-size:22px;max-width:100%">${ws.map(x=>`<option value="${x.id}" ${x.id===workId?'selected':''}>${esc(x.date.slice(5).replace('-','/')+' '+x.subject+' '+x.name)}</option>`).join('')}</select></p><div class="meta">${esc(w.type||'')} ${esc(w.pages||'')}｜期限 ${esc(w.due.slice(5).replace('-','/'))}</div><div class="tiles">${ns.map(n=>{const s=state(w.records[n]);return`<div class="tile" style="background:${colors[s]}"><b>${pad(n)}</b><small>${short[s]}</small></div>`}).join('')}</div><div class="legend">${Object.keys(short).filter(s=>cnt[s]).map(s=>`<span class="tag" style="background:${colors[s]}">${short[s]} ${cnt[s]}</span>`).join('')}</div></section>`;
+}
+
+// 注音、全螢幕、時鐘
+const ZKEY=PREF+'.zhuyin';
+function applyZhuyin(on){document.body.classList.toggle('zhuyin',on);$('zyBtn').classList.toggle('on',on)}
+function toggleZhuyin(){const on=!document.body.classList.contains('zhuyin');applyZhuyin(on);try{localStorage.setItem(ZKEY,on?'1':'0')}catch(e){}}
+try{applyZhuyin(localStorage.getItem(ZKEY)!=='0')}catch(e){}
+function toggleFull(){const d=document,el=d.documentElement;if(d.fullscreenElement||d.webkitFullscreenElement)(d.exitFullscreen||d.webkitExitFullscreen).call(d);else{const f=el.requestFullscreen||el.webkitRequestFullscreen;if(f)Promise.resolve(f.call(el)).catch(()=>alert('此瀏覽器無法切換全螢幕，可按 F11'));else alert('此瀏覽器無法切換全螢幕，可按 F11')}}
+function fsLabel(){const on=!!(document.fullscreenElement||document.webkitFullscreenElement);$('fsBtn').textContent=on?'✕ 離開全螢幕':'⛶ 全螢幕';$('fsBtn').classList.toggle('on',on)}
+document.addEventListener('fullscreenchange',fsLabel);document.addEventListener('webkitfullscreenchange',fsLabel);
+function tick(){const d=new Date();$('clock').textContent=`${d.getMonth()+1}/${d.getDate()}（${'日一二三四五六'[d.getDay()]}）${pad(d.getHours())}:${pad(d.getMinutes())}`}
+tick();setInterval(tick,15000);
+// 過了午夜自動重新整理畫面（逾期天數會更新）
+let lastDay=today();setInterval(()=>{if(today()!==lastDay){lastDay=today();render()}},60000);
+</script>
+<script type="module">
+let cloudLib;try{cloudLib=await import('./cloud.js')}catch(e){$('app').innerHTML='<section class="empty">⚠ 無法載入雲端程式<br><small class="muted">請確認網路連線</small></section>';throw e}
+if(!cloudLib.configured){
+  $('app').innerHTML='<section class="empty">還沒有設定 Firebase<br><small class="muted">請老師依照 README.md 的步驟完成設定</small></section>';
+}else{
+  cloudLib.init();
+  cloudLib.watchClasses((data,info)=>{
+    classes=data;loaded=true;render();
+    $('status').textContent=info.fromCache?'📴 目前沒有連上網路，顯示的是之前的資料':'☁ 即時更新中';
+  },{withNotes:false,onError:e=>{$('app').innerHTML=`<section class="empty">⚠ 讀取資料失敗<br><small class="muted">${esc(e.code||e.message)}</small></section>`}});
+}
+</script>
+</body>
+</html>
