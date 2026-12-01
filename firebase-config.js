@@ -7,10 +7,11 @@
 // ============================================================
 
 const firebaseConfig = {
-  apiKey: "AIzaSy...",
-  authDomain: "homework-forest-a1b2c.firebaseapp.com",
-  projectId: "homework-forest-a1b2c",
-  storageBucket: "homework-forest-a1b2c.firebasestorage.app",
-  messagingSenderId: "123456789012",
-  appId: "1:123456789012:web:abc123..."
+  apiKey: "AIzaSyCbG81k0zJI8R3QNEogEruuxloS-H5tNZU",
+  authDomain: "homework-forest-cafb6.firebaseapp.com",
+  projectId: "homework-forest-cafb6",
+  storageBucket: "homework-forest-cafb6.firebasestorage.app",
+  messagingSenderId: "451014864578",
+  appId: "1:451014864578:web:88bc4107e8d10e2f8a555b",
+  measurementId: "G-ZM2R6PD05V"
 };
