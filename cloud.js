@@ -4,9 +4,12 @@
 //   classes/{班級id}/works/{作業id} 作業與每位學生的繳交狀態（不含備註）   → 知道網址的人可讀；只有該老師可改
 //   classes/{班級id}/notes/{作業id} 每位學生的備註                         → 只有該老師可讀寫
 // 每位老師登入後只會看到自己建立的班級。
-import { firebaseConfig } from './firebase-config.js';
+import * as cfg from './firebase-config.js';
+const { firebaseConfig } = cfg;
+// 選填：Google 登入按鈕用的網頁用戶端 ID（讓 iPad／iPhone 的 Safari 也能登入）
+export const googleClientId = String(cfg.googleClientId || '').includes('.apps.googleusercontent.com') ? cfg.googleClientId.trim() : '';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js';
-import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js';
+import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithCredential, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js';
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, query, where, onSnapshot, writeBatch } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
 
 export const configured = Object.values(firebaseConfig).every(v => v && !String(v).startsWith('請'));
@@ -26,6 +29,8 @@ export function init() {
 export const watchAuth = cb => onAuthStateChanged(auth, cb);
 export const login = () => signInWithPopup(auth, new GoogleAuthProvider());
 export const logout = () => signOut(auth);
+// 用 Google 官方登入按鈕拿到的憑證登入（不經過 firebaseapp.com，Safari 也能用）
+export const loginWithGoogleToken = idToken => signInWithCredential(auth, GoogleAuthProvider.credential(idToken));
 
 // ---------- 工具 ----------
 const stable = v => JSON.stringify(v, (k, x) => x && typeof x === 'object' && !Array.isArray(x)
