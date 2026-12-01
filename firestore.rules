@@ -1,0 +1,33 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 老師帳號的 UID：登入老師頁面後，畫面上會顯示，複製貼到下面引號裡
+    // 有兩位以上的老師，就用逗號隔開：['第一位UID', '第二位UID']
+    function isTeacher() {
+      return request.auth != null && request.auth.uid in [
+        '請貼上你的UID'
+      ];
+    }
+
+    match /classes/{classId} {
+      allow read: if true;            // 學生畫面可以看
+      allow write: if isTeacher();    // 只有老師可以改
+
+      match /works/{workId} {
+        allow read: if true;
+        allow write: if isTeacher();
+      }
+
+      // 備註只有老師看得到
+      match /notes/{workId} {
+        allow read, write: if isTeacher();
+      }
+    }
+
+    // 老師頁面用來確認權限
+    match /teacherCheck/{uid} {
+      allow read, write: if isTeacher() && request.auth.uid == uid;
+    }
+  }
+}
