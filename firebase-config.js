@@ -6,7 +6,7 @@
 //  真正保護資料的是 Firebase 的「安全規則」（firestore.rules）。
 // ============================================================
 
-const firebaseConfig = {
+export const firebaseConfig = {
   apiKey: "AIzaSyCbG81k0zJI8R3QNEogEruuxloS-H5tNZU",
   authDomain: "homework-forest-cafb6.firebaseapp.com",
   projectId: "homework-forest-cafb6",
