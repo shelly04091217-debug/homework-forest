@@ -91,7 +91,7 @@ const C=()=>classes.find(c=>c.id===cid);
 const seats=c=>c.seats.filter(n=>!c.disabled.includes(n));
 const works=c=>c.works.filter(w=>!w.deleted);
 const overdue=w=>Math.max(0,Math.floor((Date.parse(today())-Date.parse(w.due))/86400000));
-const detail=r=>[r.missing?.length?'補寫 '+r.missing.join('、'):'',r.correction?.length?'訂正 '+r.correction.join('、'):''].filter(Boolean).join('；');
+const detail=r=>[r.missing?.filter(x=>x!=='缺寫').length?'補寫 '+r.missing.filter(x=>x!=='缺寫').join('、'):'',r.correction?.filter(x=>x!=='待訂正').length?'訂正 '+r.correction.filter(x=>x!=='待訂正').join('、'):''].filter(Boolean).join('；');
 
 function go(v){view=v;seat=null;clearTimeout(backTimer);render()}
 
