@@ -6,11 +6,11 @@
 //  真正保護資料的是 Firebase 的「安全規則」（firestore.rules）。
 // ============================================================
 
-export const firebaseConfig = {
-  apiKey: "請貼上",
-  authDomain: "請貼上",
-  projectId: "請貼上",
-  storageBucket: "請貼上",
-  messagingSenderId: "請貼上",
-  appId: "請貼上"
+const firebaseConfig = {
+  apiKey: "AIzaSy...",
+  authDomain: "homework-forest-a1b2c.firebaseapp.com",
+  projectId: "homework-forest-a1b2c",
+  storageBucket: "homework-forest-a1b2c.firebasestorage.app",
+  messagingSenderId: "123456789012",
+  appId: "1:123456789012:web:abc123..."
 };
