@@ -2,32 +2,44 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // 老師帳號的 UID：登入老師頁面後，畫面上會顯示，複製貼到下面引號裡
-    // 有兩位以上的老師，就用逗號隔開：['第一位UID', '第二位UID']
-    function isTeacher() {
-      return request.auth != null && request.auth.uid in [
-        '請貼上你的UID'
-      ];
+    // 每位老師用自己的 Google 帳號登入，只能管理自己建立的班級。
+    // 學生畫面不用登入，但必須知道班級網址（?c=班級代碼）才看得到那一班。
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    // 這個班級是不是目前登入的老師建立的（寫入前或寫入後任一個符合即可）
+    function ownsClass(classId) {
+      let p = /databases/$(database)/documents/classes/$(classId);
+      return signedIn() && (
+        (exists(p) && get(p).data.owner == request.auth.uid) ||
+        (existsAfter(p) && getAfter(p).data.owner == request.auth.uid)
+      );
     }
 
     match /classes/{classId} {
-      allow read: if true;            // 學生畫面可以看
-      allow write: if isTeacher();    // 只有老師可以改
+      // 知道班級代碼就能看這一班（學生畫面用）
+      allow get: if true;
+      // 列出班級：只能列出自己的
+      allow list: if signedIn() && resource.data.owner == request.auth.uid;
+      // 新增：owner 必須是自己
+      allow create: if signedIn() && request.resource.data.owner == request.auth.uid;
+      // 修改：必須是自己的班，而且不能把班級轉給別人
+      allow update: if signedIn() && resource.data.owner == request.auth.uid
+                    && request.resource.data.owner == request.auth.uid;
+      allow delete: if signedIn() && resource.data.owner == request.auth.uid;
 
+      // 作業和繳交狀態：知道班級代碼就能看；只有班級的老師能改
       match /works/{workId} {
         allow read: if true;
-        allow write: if isTeacher();
+        allow write: if ownsClass(classId);
       }
 
-      // 備註只有老師看得到
+      // 備註：只有班級的老師能看、能改
       match /notes/{workId} {
-        allow read, write: if isTeacher();
+        allow read, write: if ownsClass(classId);
       }
-    }
-
-    // 老師頁面用來確認權限
-    match /teacherCheck/{uid} {
-      allow read, write: if isTeacher() && request.auth.uid == uid;
     }
   }
 }

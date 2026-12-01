@@ -1,12 +1,13 @@
 // 作業小森林：雲端同步（Firebase Firestore）
 // 資料結構：
-//   classes/{班級id}               班級資料（名稱、學期、座號…）            → 所有人可讀
-//   classes/{班級id}/works/{作業id} 作業與每位學生的繳交狀態（不含備註）   → 所有人可讀
-//   classes/{班級id}/notes/{作業id} 每位學生的備註                         → 只有老師可讀
+//   classes/{班級id}               班級資料（owner = 建立這班的老師 UID）   → 知道網址的人可讀；只有該老師可改
+//   classes/{班級id}/works/{作業id} 作業與每位學生的繳交狀態（不含備註）   → 知道網址的人可讀；只有該老師可改
+//   classes/{班級id}/notes/{作業id} 每位學生的備註                         → 只有該老師可讀寫
+// 每位老師登入後只會看到自己建立的班級。
 import { firebaseConfig } from './firebase-config.js';
-import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
-import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, onSnapshot, writeBatch, setDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js';
+import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js';
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, query, where, onSnapshot, writeBatch } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
 
 export const configured = Object.values(firebaseConfig).every(v => v && !String(v).startsWith('請'));
 
@@ -26,17 +27,6 @@ export const watchAuth = cb => onAuthStateChanged(auth, cb);
 export const login = () => signInWithPopup(auth, new GoogleAuthProvider());
 export const logout = () => signOut(auth);
 
-// 確認這個帳號有沒有寫入權限（規則裡的老師 UID）
-export async function checkTeacher(uid) {
-  const probe = setDoc(doc(fs, 'teacherCheck', uid), { at: serverTimestamp() });
-  const timeout = new Promise(r => setTimeout(() => r('timeout'), 8000));
-  try {
-    return (await Promise.race([probe, timeout])) === 'timeout' ? 'offline' : 'ok';
-  } catch (e) {
-    return e.code === 'permission-denied' ? 'denied' : 'error:' + (e.code || e.message);
-  }
-}
-
 // ---------- 工具 ----------
 const stable = v => JSON.stringify(v, (k, x) => x && typeof x === 'object' && !Array.isArray(x)
   ? Object.keys(x).sort().reduce((o, key) => (o[key] = x[key], o), {}) : x);
@@ -47,8 +37,9 @@ const byId = (a, b) => a < b ? -1 : a > b ? 1 : 0;
 const synced = new Map();
 
 // ---------- 讀取（即時） ----------
-// withNotes：老師頁面 true；學生頁面 false（學生讀不到備註）
-export function watchClasses(cb, { withNotes = false, onError = () => {} } = {}) {
+// 老師頁面：{ owner: uid, withNotes: true } → 只讀自己的班級
+// 學生頁面：{ classId }                      → 只讀網址指定的那一班（讀不到備註）
+export function watchClasses(cb, { owner = null, classId = null, withNotes = false, onError = () => {} } = {}) {
   const meta = {}, works = {}, notes = {}, subs = {}, loaded = {}, pending = {};
   let classesLoaded = false, fromCache = true;
   const opt = { includeMetadataChanges: true };
@@ -87,7 +78,10 @@ export function watchClasses(cb, { withNotes = false, onError = () => {} } = {})
     emit();
   }, onError);
 
-  const top = onSnapshot(collection(fs, 'classes'), opt, snap => {
+  const topRef = classId ? doc(fs, 'classes', classId) : query(collection(fs, 'classes'), where('owner', '==', owner));
+  const top = onSnapshot(topRef, opt, raw => {
+    // 單一班級的快照包裝成和清單一樣的形式
+    const snap = classId ? { metadata: raw.metadata, forEach: f => { if (raw.exists()) f(raw) } } : raw;
     const before = new Set(Object.keys(meta));
     const ids = absorb(snap, meta, 'classes/');
     for (const cid of before) if (!ids.includes(cid)) {
@@ -95,7 +89,10 @@ export function watchClasses(cb, { withNotes = false, onError = () => {} } = {})
       delete works[cid]; delete notes[cid];
       for (const k of Object.keys(pending)) if (k.startsWith(cid + '/')) delete pending[k];
     }
-    for (const cid of ids) if (!subs[cid]) {
+    // 剛建立、雲端還沒確認的班級先不讀作業和備註（雲端還沒有這班，安全規則會拒絕）
+    const unconfirmed = new Set();
+    snap.forEach(d => { if (d.metadata.hasPendingWrites) unconfirmed.add(d.id); });
+    for (const cid of ids) if (!subs[cid] && !unconfirmed.has(cid)) {
       subs[cid] = [watchSub(cid, 'works', works)];
       if (withNotes) subs[cid].push(watchSub(cid, 'notes', notes));
     }
@@ -109,11 +106,11 @@ export function watchClasses(cb, { withNotes = false, onError = () => {} } = {})
 }
 
 // ---------- 寫入（只寫有變動的部分） ----------
-function serialize(classes) {
+function serialize(classes, owner) {
   const out = new Map();
   for (const c of classes) {
     const { id: cid, works = [], ...m } = c;
-    out.set('classes/' + cid, clean(m));
+    out.set('classes/' + cid, clean({ ...m, owner }));
     for (const w of works) {
       const { id: wid, records = {}, ...rest } = w, recs = {}, n = {};
       for (const [seat, r] of Object.entries(records)) {
@@ -129,7 +126,9 @@ function serialize(classes) {
 }
 
 export function saveClasses(classes) {
-  const next = serialize(classes), ops = [];
+  const owner = auth.currentUser?.uid;
+  if (!owner) return Promise.reject(new Error('尚未登入'));
+  const next = serialize(classes, owner), ops = [];
   for (const [path, data] of next) {
     const s = stable(data);
     if (synced.get(path) !== s) { ops.push(['set', path, data]); synced.set(path, s); }
@@ -138,14 +137,25 @@ export function saveClasses(classes) {
     if (!next.has(path)) { ops.push(['delete', path]); synced.delete(path); }
   }
   if (!ops.length) return Promise.resolve(0);
+  // 依班級分開寫入；新增時班級資料先寫，刪除時班級資料最後刪（安全規則要靠班級的 owner 判斷）
+  const groups = new Map();
+  for (const op of ops) {
+    const cid = op[1].split('/')[1];
+    if (!groups.has(cid)) groups.set(cid, []);
+    groups.get(cid).push(op);
+  }
+  const rank = ([type, path]) => path.split('/').length === 2 ? (type === 'set' ? 0 : 2) : 1;
   const commits = [];
-  for (let i = 0; i < ops.length; i += 450) {
-    const batch = writeBatch(fs);
-    for (const [type, path, data] of ops.slice(i, i + 450)) {
-      const ref = doc(fs, path);
-      type === 'set' ? batch.set(ref, data) : batch.delete(ref);
+  for (const list of groups.values()) {
+    list.sort((a, b) => rank(a) - rank(b));
+    for (let i = 0; i < list.length; i += 450) {
+      const batch = writeBatch(fs);
+      for (const [type, path, data] of list.slice(i, i + 450)) {
+        const ref = doc(fs, path);
+        type === 'set' ? batch.set(ref, data) : batch.delete(ref);
+      }
+      commits.push(batch.commit());
     }
-    commits.push(batch.commit());
   }
   return Promise.all(commits).then(() => ops.length);
 }

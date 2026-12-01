@@ -85,7 +85,7 @@ const todo=['no','absent','missing','both','correction','review'];
 
 let classes=[],cid=null,view='todo',workId=null,seat=null,backTimer=null,loaded=false;
 const PREF='homeworkForest.student';
-try{cid=new URLSearchParams(location.search).get('c')||localStorage.getItem(PREF+'.class')}catch(e){}
+try{cid=new URLSearchParams(location.search).get('c')||localStorage.getItem(PREF+'.class');if(cid){localStorage.setItem(PREF+'.class',cid);if(!location.search.includes('c='))history.replaceState(null,'','?c='+encodeURIComponent(cid))}}catch(e){}
 
 const C=()=>classes.find(c=>c.id===cid);
 const seats=c=>c.seats.filter(n=>!c.disabled.includes(n));
@@ -94,22 +94,18 @@ const overdue=w=>Math.max(0,Math.floor((Date.parse(today())-Date.parse(w.due))/8
 const detail=r=>[r.missing?.length?'補寫 '+r.missing.join('、'):'',r.correction?.length?'訂正 '+r.correction.join('、'):''].filter(Boolean).join('；');
 
 function go(v){view=v;seat=null;clearTimeout(backTimer);render()}
-function pickClass(id){cid=id;try{localStorage.setItem(PREF+'.class',id)}catch(e){}history.replaceState(null,'','?c='+encodeURIComponent(id));view='todo';render()}
 
 function render(){
   if(!loaded)return;
   let c=C();
-  if(!c&&classes.length===1)return pickClass(classes[0].id);
   if(!c){
-    $('nav').innerHTML='';$('title').textContent='作業小森林';$('subtitle').textContent='請選擇班級';
-    $('app').innerHTML=classes.length
-      ?`<section><h2><span class="animal a0" aria-hidden="true"></span> 請選擇班級</h2><div class="pick" style="grid-template-columns:repeat(auto-fill,minmax(220px,1fr))">${classes.filter(c=>!c.archived).map(c=>`<button style="font-size:28px" onclick="pickClass('${c.id}')">${esc(c.name)}</button>`).join('')}</div></section>`
-      :'<section class="empty">🌱 老師還沒有建立班級</section>';
+    $('nav').innerHTML='';$('title').textContent='作業小森林';$('subtitle').textContent='學生畫面';
+    $('app').innerHTML='<section class="empty">🌱 找不到這個班級<br><small class="muted">請老師在老師頁面按「🖥 學生畫面」，或「設定 → 複製學生畫面網址」，用那個網址打開。</small></section>';
     return;
   }
   $('title').textContent=c.name;$('subtitle').textContent=(c.term?c.term+'・':'')+'作業小森林';
   const tabs=[['todo','<span class="animal a2" aria-hidden="true"></span> 還沒完成的作業'],['seat','<span class="animal a3" aria-hidden="true"></span> 查我的座號'],['work','<span class="animal a1" aria-hidden="true"></span> 每份作業']];
-  $('nav').innerHTML=tabs.map(([v,t])=>`<button class="${view===v?'active':''}" onclick="go('${v}')">${t}</button>`).join('')+(classes.length>1?`<button onclick="cid=null;render()">換班級</button>`:'');
+  $('nav').innerHTML=tabs.map(([v,t])=>`<button class="${view===v?'active':''}" onclick="go('${v}')">${t}</button>`).join('');
   $('app').innerHTML=view==='todo'?todoView(c):view==='seat'?seatView(c):workView(c);
 }
 
@@ -152,15 +148,15 @@ tick();setInterval(tick,15000);
 let lastDay=today();setInterval(()=>{if(today()!==lastDay){lastDay=today();render()}},60000);
 </script>
 <script type="module">
-let cloudLib;try{cloudLib=await import('./cloud.js')}catch(e){$('app').innerHTML='<section class="empty">⚠ 無法載入雲端程式<br><small class="muted">請確認網路連線</small></section>';throw e}
+let cloudLib;try{let m=await import('./firebase-config.js');if(!m.firebaseConfig)throw Error('第一行少了 export，要寫成 export const firebaseConfig = {')}catch(e){$('app').innerHTML='<section class="empty">⚠ firebase-config.js 格式有錯誤<br><small class="muted">'+esc(e.message)+'</small></section>';throw e}try{cloudLib=await import('./cloud.js')}catch(e){$('app').innerHTML='<section class="empty">⚠ 無法載入雲端程式<br><small class="muted">請確認網路連線（'+esc(e.message)+'）</small></section>';throw e}
 if(!cloudLib.configured){
   $('app').innerHTML='<section class="empty">還沒有設定 Firebase<br><small class="muted">請老師依照 README.md 的步驟完成設定</small></section>';
 }else{
   cloudLib.init();
-  cloudLib.watchClasses((data,info)=>{
+  if(!cid){loaded=true;render()}else cloudLib.watchClasses((data,info)=>{
     classes=data;loaded=true;render();
     $('status').textContent=info.fromCache?'📴 目前沒有連上網路，顯示的是之前的資料':'☁ 即時更新中';
-  },{withNotes:false,onError:e=>{$('app').innerHTML=`<section class="empty">⚠ 讀取資料失敗<br><small class="muted">${esc(e.code||e.message)}</small></section>`}});
+  },{classId:cid,withNotes:false,onError:e=>{$('app').innerHTML=`<section class="empty">⚠ 讀取資料失敗<br><small class="muted">${esc(e.code||e.message)}</small></section>`}});
 }
 </script>
 </body>
