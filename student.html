@@ -75,13 +75,13 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const pad=n=>String(n).padStart(2,'0');
 const today=()=>new Date().toLocaleDateString('sv-SE');
 // 和老師頁面相同的狀態判斷
-function state(r){if(!r)return'unchecked';if(['exempt','absent','no','unchecked'].includes(r.submitted))return r.submitted;if(r.review)return'review';if(r.missing?.length&&r.correction?.length)return'both';if(r.missing?.length)return'missing';if(r.correction?.length)return'correction';return r.checked?'done':'mark'}
+function state(r){if(!r)return'unchecked';if(['exempt','absent','no','unchecked'].includes(r.submitted))return r.submitted;if(r.noname)return'noname';if(r.review)return'review';if(r.missing?.length&&r.correction?.length)return'both';if(r.missing?.length)return'missing';if(r.correction?.length)return'correction';return r.checked?'done':'mark'}
 // 給小朋友看的說法
-const labels={unchecked:'老師還沒檢查',absent:'請假，記得補交',exempt:'免交',no:'還沒交',mark:'老師批改中',missing:'要補寫',correction:'要訂正',both:'要補寫和訂正',review:'老師檢查中',done:'完成了'};
-const short={unchecked:'未檢查',absent:'請假',exempt:'免交',no:'還沒交',mark:'批改中',missing:'要補寫',correction:'要訂正',both:'補寫＋訂正',review:'檢查中',done:'完成'};
-const colors={unchecked:'#eeeeeb',absent:'#e6dcf3',exempt:'#e5e5e5',no:'#f5d3cf',mark:'#d4e6f7',missing:'#fbe1bc',correction:'#f8edb7',both:'#fbe1bc',review:'#d6efec',done:'#dcead4'};
+const labels={unchecked:'老師還沒檢查',absent:'請假，記得補交',exempt:'免交',no:'還沒交',noname:'沒寫名字',mark:'老師批改中',missing:'要補寫',correction:'要訂正',both:'要補寫和訂正',review:'老師檢查中',done:'完成了'};
+const short={unchecked:'未檢查',absent:'請假',exempt:'免交',no:'還沒交',noname:'沒寫名字',mark:'批改中',missing:'要補寫',correction:'要訂正',both:'補寫＋訂正',review:'檢查中',done:'完成'};
+const colors={unchecked:'#eeeeeb',absent:'#e6dcf3',exempt:'#e5e5e5',no:'#f5d3cf',noname:'#f9d4e6',mark:'#d4e6f7',missing:'#fbe1bc',correction:'#f8edb7',both:'#fbe1bc',review:'#d6efec',done:'#dcead4'};
 // 學生要自己處理的狀態（依序顯示）
-const todo=['no','absent','missing','both','correction','review'];
+const todo=['no','noname','absent','missing','both','correction','review'];
 
 let classes=[],cid=null,view='todo',workId=null,seat=null,backTimer=null,loaded=false;
 const PREF='homeworkForest.student';
